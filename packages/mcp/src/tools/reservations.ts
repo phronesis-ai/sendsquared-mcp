@@ -1,6 +1,6 @@
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, normalizeSort } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
-import type { QueryParams } from "@sendsquared/client"
+import { RESERVATION_FILTER_COLUMNS, validateFilterValues, type QueryParams } from "@sendsquared/client"
 
 /*
   Reservation tools mirror /v1/reservations on the SendSquared API. Pagination
@@ -49,7 +49,11 @@ export const reservationsList: ToolDefinition = {
     const limit = asOptNumber(args["limit"]) ?? 100
     const after_id = asOptNumber(args["after_id"]) ?? 0
     const filter = Array.isArray(args["filter"]) ? (args["filter"] as string[]) : undefined
+    if (filter !== undefined) validateFilterValues(filter, RESERVATION_FILTER_COLUMNS)
     const sort = normalizeSort(Array.isArray(args["sort"]) ? (args["sort"] as string[]) : undefined)
+    if (sort !== undefined && sort.length > 0 && after_id > 0) {
+      throw new Error("sort cannot be combined with after_id paging: the API answers 422. Page in id order without sort, or sort a single page without after_id.")
+    }
     const tags = Array.isArray(args["tags"]) ? (args["tags"] as number[]) : undefined
     const include_units = typeof args["include_units"] === "boolean" ? args["include_units"] : undefined
     const include_contact = typeof args["include_contact"] === "boolean" ? args["include_contact"] : undefined

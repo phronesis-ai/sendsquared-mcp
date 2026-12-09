@@ -233,10 +233,10 @@ export const contactsTimeline: ToolDefinition = {
   inputSchema: {
     type: "object",
     required: ["id"],
-    properties: { id: { type: "string", description: "Contact id" } },
+    properties: { id: { type: "string", description: "Contact id" }, contactId: { type: "string", description: "Alias for id" } },
   },
   handler: async (args) => {
-    const id = asString(args["id"], "id")
+    const id = asString(args["id"] ?? args["contactId"], "id")
     const data = await apiForRequest().get(`/contact-timeline/contact/${encodeURIComponent(id)}`)
     return envelope(data, `Timeline for contact ${id}`, ["sendsquared_contacts_get"])
   },

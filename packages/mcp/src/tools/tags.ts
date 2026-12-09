@@ -40,10 +40,10 @@ export const tagsCreate: ToolDefinition = {
   inputSchema: {
     type: "object",
     required: ["name"],
-    properties: { name: { type: "string", description: "Tag name / label" } },
+    properties: { name: { type: "string", description: "Tag name / label" }, label: { type: "string", description: "Alias for name" } },
   },
   handler: async (args) => {
-    const name = asString(args["name"], "name")
+    const name = asString(args["name"] ?? args["label"], "name")
     const data = await apiForRequest().post("/tags", { label: name, active: true })
     return envelope(data, `Tag created: ${name}`, ["sendsquared_tags_list"])
   },

@@ -11,6 +11,7 @@ import {
   knowledgeEntryBody,
   resolveKnowledgeTypeId,
   resolveKnowledgeCategoryIds,
+  getUnit,
   type KnowledgeScope,
 } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, asOptBoolean } from "./shared.js"
@@ -305,10 +306,7 @@ export const knowledgeByUnit: ToolDefinition = {
   handler: async (args) => {
     const unitId = idArg(args, "unit_id")
     const api = apiForRequest()
-    const unit = ((await api.get(`/units/${encodeURIComponent(unitId)}`)) ?? {}) as Row
-    if (unit["id"] === undefined) {
-      throw new Error(`Unit ${unitId} not found`)
-    }
+    const unit = await getUnit(api, unitId)
     const context = effectiveContextForUnit(unit)
     const page = await api.list<Row>(KNOWLEDGE_PATH, { limit: 1000, after_id: 0 })
     const stacks = knowledgeStacksForUnit(page.data, context).map((stack) => ({

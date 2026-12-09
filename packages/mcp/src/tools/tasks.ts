@@ -1,4 +1,4 @@
-import { apiForRequest, envelope, asString, asOptString, asOptNumber } from "./shared.js"
+import { apiForRequest, envelope, asString, asOptString, asOptNumber, normalizeSort } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 
 export const tasksList: ToolDefinition = {
@@ -18,7 +18,7 @@ export const tasksList: ToolDefinition = {
       sort: {
         type: "array",
         items: { type: "string" },
-        description: "Sort directives, e.g. ['due_date asc']",
+        description: "Sort directives as attribute:direction, e.g. ['due_date:asc']; 'due_date asc' and '-due_date' are accepted too",
       },
     },
   },
@@ -27,7 +27,7 @@ export const tasksList: ToolDefinition = {
     const after_id = asOptNumber(args["after_id"]) ?? 0
     const user_id = asOptNumber(args["user_id"])
     const filter = Array.isArray(args["filter"]) ? (args["filter"] as string[]) : undefined
-    const sort = Array.isArray(args["sort"]) ? (args["sort"] as string[]) : undefined
+    const sort = normalizeSort(Array.isArray(args["sort"]) ? (args["sort"] as string[]) : undefined)
     const query: Record<string, unknown> = { limit, after_id }
     if (user_id !== undefined) query["user_id"] = user_id
     if (filter) query["filter"] = filter

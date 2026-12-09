@@ -1,4 +1,4 @@
-import { reportRunBody, epochMs, defaultTimezone, type ReportRunOptions } from "@sendsquared/client"
+import { reportRunBody, withReportDefaults, epochMs, defaultTimezone, type ReportRunOptions } from "@sendsquared/client"
 import { apiForRequest, requestCompanyId, envelope, asString, asOptString, asOptNumber } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 
@@ -128,7 +128,7 @@ export const reportsRun: ToolDefinition = {
   handler: async (args) => {
     const type = asString(args["type"], "type")
     const reportId = asOptNumber(args["report_id"]) ?? 0
-    const data = await apiForRequest().post(`/reports/run/${encodeURIComponent(type)}/${reportId}`, reportRunBody(runOptionsFromArgs(args)))
+    const data = await apiForRequest().post(`/reports/run/${encodeURIComponent(type)}/${reportId}`, reportRunBody(withReportDefaults(type, runOptionsFromArgs(args))))
     return envelope(data, `Report ${type}`, ["sendsquared_reports_types"])
   },
 }

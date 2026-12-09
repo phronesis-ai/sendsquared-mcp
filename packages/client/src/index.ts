@@ -1,4 +1,6 @@
-export { request, createClient } from "./request.js"
+export { request, createClient, ApiError } from "./request.js"
+export { FilterColumnType, RESERVATION_FILTER_COLUMNS, validateFilterValues, isFilterDate, isFilterNumber } from "./filters.js"
+export { getUnit, unitNotFoundMessage } from "./units.js"
 export type { Client, ClientContext, PageResult, QueryParams, QueryValue } from "./request.js"
 export { loginPassword, loginOtp, startMfa, refreshAuthToken, LoginError, SessionExpiredError } from "./auth.js"
 export type { LoginResult, LoginSession, MfaChallenge, MfaOption, MfaChoice } from "./auth.js"
@@ -9,6 +11,7 @@ export {
   stepsToNestedTree,
   appendWorkflowAction,
   removeWorkflowAction,
+  findWorkflowFromAddressId,
   emailTemplatePageQuery,
   nextAfterId,
   WorkflowActionType,
@@ -83,6 +86,9 @@ export {
   countByStatus,
   parseIdList,
   parseOptionalInt,
+  RESPONSE_DURATION_REPORT_TYPES,
+  DEFAULT_REPORT_FILTER_TIME,
+  withReportDefaults,
 } from "./reports.js"
 export type { ReportRunOptions, WorkflowSurveyStep, SurveyFunnel } from "./reports.js"
 export {

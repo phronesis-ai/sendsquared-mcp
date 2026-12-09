@@ -1,4 +1,5 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
+import { requestContext } from "./context.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js"
 import { contactsTools } from "./tools/contacts.js"
 import { campaignsTools } from "./tools/campaigns.js"
@@ -29,6 +30,7 @@ import { metaTools } from "./tools/meta.js"
 import { registerSkills } from "./skills/register.js"
 import { deriveAnnotations } from "./tools/annotations.js"
 import type { ToolDefinition } from "./tools/types.js"
+import { ApiError } from "@sendsquared/client"
 
 const ALL_TOOLS: ToolDefinition[] = [
   ...contactsTools,
@@ -62,10 +64,22 @@ const ALL_TOOLS: ToolDefinition[] = [
 
 const TOOL_BY_NAME = new Map(ALL_TOOLS.map((t) => [t.name, t]))
 
+export const SERVER_NAME = "sendsquared"
+export const SERVER_VERSION = "0.2.30"
+export const SERVER_CAPABILITIES = { tools: {}, resources: {}, prompts: {} }
+
+export function callerTag(): string {
+  const ctx = requestContext.getStore()
+  if (!ctx) {
+    return "company=? user=?"
+  }
+  return `company=${ctx.companyId} user=${ctx.userId} email=${ctx.email}`
+}
+
 export function buildMcpServer(): Server {
   const server = new Server(
-    { name: "sendsquared", version: "0.2.26" },
-    { capabilities: { tools: {}, resources: {}, prompts: {} } },
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { capabilities: SERVER_CAPABILITIES },
   )
 
   registerSkills(server)
@@ -94,7 +108,8 @@ export function buildMcpServer(): Server {
     const result = await tool.handler(args).catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err)
       const argKeys = Object.keys(args).join(",")
-      console.log(`[tool] ERROR tool="${name}" args=[${argKeys}] error="${message.slice(0, 200)}"`)
+      const requestTag = err instanceof ApiError ? ` request="${err.method} ${err.path}"` : ""
+      console.log(`[tool] ERROR tool="${name}" ${callerTag()}${requestTag} args=[${argKeys}] error="${message.slice(0, 200)}"`)
       return {
         content: [
           {

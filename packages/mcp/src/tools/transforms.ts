@@ -4,6 +4,7 @@ export {
   buildWorkflowActionNode,
   stepsToNestedTree,
   appendWorkflowAction,
+  findWorkflowFromAddressId,
   removeWorkflowAction,
   emailTemplatePageQuery,
   nextAfterId,

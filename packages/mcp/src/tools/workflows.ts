@@ -1,9 +1,11 @@
+import { ApiError } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber } from "./shared.js"
 import {
   stepsToNestedTree,
   buildWorkflowActionNode,
   appendWorkflowAction,
   removeWorkflowAction,
+  findWorkflowFromAddressId,
   parseWorkflowDuration,
   WorkflowActionType,
   type WorkflowActionNode,
@@ -18,10 +20,19 @@ import type { ToolDefinition } from "./types.js"
 function toSeconds(v: unknown): number | undefined {
   if (typeof v === "number") return v
   if (typeof v === "string" && v.length > 0) {
-    if (/^\d+$/.test(v)) return Number(v)
+    if (/^-?\d+$/.test(v)) return parseInt(v, 10)
     return parseWorkflowDuration(v)
   }
   return undefined
+}
+
+/*
+  PUT /workflows/{id} replaces the record and validates flow_chart as an
+  object, but GET hands back null for workflows that never had one. Every
+  read-modify-write below starts from this copy so the PUT is accepted.
+*/
+function editableCopy(current: Record<string, unknown>): Record<string, unknown> {
+  return { ...current, flow_chart: current["flow_chart"] ?? {} }
 }
 
 export const workflowsList: ToolDefinition = {
@@ -77,7 +88,7 @@ export const workflowsCreate: ToolDefinition = {
   description: "Create a SendSquared workflow with a trigger and an array of action steps. Steps are a flat array that gets converted into a nested action tree; use 'children' on a step to express branching. Time-based triggers (trigger_type time_based or gap_night) REQUIRE syncInterval — the API rejects them without it. sendsquared_workflows_step_format returns the step JSON schema.",
   inputSchema: {
     type: "object",
-    required: ["name"],
+    required: ["name", "steps"],
     properties: {
       name: { type: "string" },
       description: { type: "string" },
@@ -129,12 +140,13 @@ export const workflowsCreate: ToolDefinition = {
     }
 
     const rawSteps = args["steps"]
-    if (Array.isArray(rawSteps)) {
-      body["action"] = stepsToNestedTree(
-        rawSteps as WorkflowStepDef[],
-        asOptNumber(args["fromAddressId"]),
-      )
+    if (!Array.isArray(rawSteps) || rawSteps.length === 0) {
+      throw new Error("steps is required: the API needs at least one action step on a new workflow. sendsquared_workflows_step_format shows the shape.")
     }
+    body["action"] = stepsToNestedTree(
+      rawSteps as WorkflowStepDef[],
+      asOptNumber(args["fromAddressId"]),
+    )
 
     const data = await apiForRequest().post("/workflows", body)
     return envelope(data, `Workflow created: ${name}`, [
@@ -179,7 +191,7 @@ export const workflowsUpdate: ToolDefinition = {
       validator then rejects. This mirrors how the web app saves automations.
     */
     const current = (await client.get(`/workflows/${encodeURIComponent(id)}`)) as Record<string, unknown>
-    const body: Record<string, unknown> = { ...current }
+    const body = editableCopy(current)
 
     const name = asOptString(args["name"])
     const description = asOptString(args["description"])
@@ -206,7 +218,7 @@ export const workflowsUpdate: ToolDefinition = {
     if (Array.isArray(rawSteps)) {
       body["action"] = stepsToNestedTree(
         rawSteps as WorkflowStepDef[],
-        asOptNumber(args["fromAddressId"]),
+        asOptNumber(args["fromAddressId"]) ?? findWorkflowFromAddressId(current["action"] as WorkflowActionNode | null | undefined),
       )
     }
 
@@ -260,12 +272,15 @@ export const workflowsAddStep: ToolDefinition = {
         }
       : undefined
 
+    const client = apiForRequest()
+    const current = (await client.get(`/workflows/${encodeURIComponent(workflowId)}`)) as Record<string, unknown>
+    const currentRoot = current["action"] as WorkflowActionNode | null | undefined
     const step = buildWorkflowActionNode(
       normalized,
       typeValue,
       asOptString(args["label"]),
       condition,
-      asOptNumber(args["fromAddressId"]),
+      asOptNumber(args["fromAddressId"]) ?? findWorkflowFromAddressId(currentRoot),
       {
         fromDisplayName: asOptString(args["fromDisplayName"]),
         replyToAddress: asOptString(args["replyToAddress"]),
@@ -279,11 +294,9 @@ export const workflowsAddStep: ToolDefinition = {
       by PUT. Fetch the current record, graft the new step onto the tree, and
       write the whole workflow back — the same way the web app saves.
     */
-    const client = apiForRequest()
-    const current = (await client.get(`/workflows/${encodeURIComponent(workflowId)}`)) as Record<string, unknown>
-    const body: Record<string, unknown> = { ...current }
+    const body = editableCopy(current)
     body["action"] = appendWorkflowAction(
-      current["action"] as WorkflowActionNode | null | undefined,
+      currentRoot,
       step,
       parentActionId ? Number(parentActionId) : undefined,
     )
@@ -313,7 +326,7 @@ export const workflowsRemoveStep: ToolDefinition = {
     const current = (await client.get(`/workflows/${encodeURIComponent(workflowId)}`)) as Record<string, unknown>
     const root = current["action"] as WorkflowActionNode | null | undefined
     if (!root) throw new Error(`Workflow ${workflowId} has no steps`)
-    const body: Record<string, unknown> = { ...current }
+    const body = editableCopy(current)
     body["action"] = removeWorkflowAction(root, Number(actionId))
     await client.put(`/workflows/${encodeURIComponent(workflowId)}`, body)
     return envelope(null, `Step ${actionId} removed from workflow ${workflowId}`, [
@@ -324,16 +337,22 @@ export const workflowsRemoveStep: ToolDefinition = {
 
 export const workflowsDuplicate: ToolDefinition = {
   name: "sendsquared_workflows_duplicate",
-  description: "Duplicate a SendSquared workflow including its full action tree.",
+  description: "Duplicate a SendSquared workflow including its full action tree. The copy is inactive and named after the original unless name is given.",
   inputSchema: {
     type: "object",
     required: ["id"],
-    properties: { id: { type: "string" } },
+    properties: { id: { type: "string" }, name: { type: "string", description: "Name for the copy; defaults to \"Copy of <original name>\"" } },
   },
   handler: async (args) => {
     const id = asString(args["id"], "id")
-    const data = await apiForRequest().post(`/workflows/${encodeURIComponent(id)}/duplicate`)
-    return envelope(data, `Workflow ${id} duplicated`, ["sendsquared_workflows_list"])
+    const client = apiForRequest()
+    let name = asOptString(args["name"])
+    if (name === undefined) {
+      const current = (await client.get(`/workflows/${encodeURIComponent(id)}`)) as Record<string, unknown>
+      name = `Copy of ${String(current["name"] ?? id)}`
+    }
+    const data = await client.post(`/workflows/${encodeURIComponent(id)}/duplicate`, { name })
+    return envelope(data, `Workflow ${id} duplicated as "${name}"`, ["sendsquared_workflows_get", "sendsquared_workflows_list"])
   },
 }
 
@@ -369,7 +388,17 @@ export const workflowsDelete: ToolDefinition = {
   },
   handler: async (args) => {
     const id = asString(args["id"], "id")
-    await apiForRequest().delete(`/workflows/${encodeURIComponent(id)}`)
+    const client = apiForRequest()
+    /*
+      The API removes the workflow and its trigger, then answers 500 on every
+      delete. A 500 here is confirmed by reading the record back: when it is
+      gone the delete worked, when it is still there the error stands.
+    */
+    await client.delete(`/workflows/${encodeURIComponent(id)}`).catch(async (err: unknown) => {
+      if (!(err instanceof ApiError) || err.status !== 500) throw err
+      const remaining = await client.get<Record<string, unknown> | undefined>(`/workflows/${encodeURIComponent(id)}`).catch(() => undefined)
+      if (remaining !== undefined && remaining !== null && remaining["id"] !== undefined) throw err
+    })
     return envelope(null, `Workflow ${id} deleted`, ["sendsquared_workflows_list"])
   },
 }
