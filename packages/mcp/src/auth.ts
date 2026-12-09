@@ -172,6 +172,12 @@ export async function validateToken(
     }
   }
 
+  if (res.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const retried = await fetchUser(baseUrl, jwt)
+    if (retried) res = retried
+  }
+
   if (!res.ok) {
     return {
       ok: false,

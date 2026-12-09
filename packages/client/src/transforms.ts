@@ -89,11 +89,16 @@ export interface WorkflowEmailOptions {
   replyToDisplayName?: string
 }
 
+/*
+  A leading minus is allowed because time-based triggers take a negative
+  time_offset to fire before the anchor date (-3d = three days before arrival).
+*/
 export function parseWorkflowDuration(dur: string): number {
-  const match = dur.match(/^(\d+)(s|m|h|d|w)$/)
-  if (!match) throw new Error(`Invalid duration "${dur}". Use format: 30s, 5m, 2h, 1d, 1w`)
-  const num = parseInt(match[1]!, 10)
-  switch (match[2]) {
+  const match = dur.match(/^(-?)(\d+)(s|m|h|d|w)$/)
+  if (!match) throw new Error(`Invalid duration "${dur}". Use format: 30s, 5m, 2h, 1d, 1w (prefix with - for before, e.g. -3d)`)
+  const sign = match[1] === "-" ? -1 : 1
+  const num = parseInt(match[2]!, 10) * sign
+  switch (match[3]) {
     case "s": return num
     case "m": return num * 60
     case "h": return num * 3600
@@ -264,6 +269,23 @@ function findWorkflowAction(
   email belongs. With a parent it becomes that node's last child. Returns the
   new root so an empty workflow can receive its first step.
 */
+/*
+  Email, SMS and WhatsApp steps each carry a from_address_id, and the API
+  refuses a PUT whose new step lacks one. When the caller does not name a
+  sender, the one already used elsewhere in the tree is the right default.
+*/
+export function findWorkflowFromAddressId(root: WorkflowActionNode | null | undefined): number | undefined {
+  if (!root) return undefined
+  const stack: WorkflowActionNode[] = [root]
+  while (stack.length > 0) {
+    const node = stack.pop()!
+    const from = node["from_address_id"]
+    if (typeof from === "number") return from
+    for (const child of node.children ?? []) stack.push(child)
+  }
+  return undefined
+}
+
 export function appendWorkflowAction(
   root: WorkflowActionNode | null | undefined,
   step: WorkflowActionNode,

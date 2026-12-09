@@ -1,4 +1,4 @@
-import { LeadEmailOutcome, resolveEmailSender, sendLeadEmail, type LeadEmailResult } from "@sendsquared/client"
+import { ApiError, LeadEmailOutcome, resolveEmailSender, sendLeadEmail, type LeadEmailResult } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, asNumber, asOptBoolean } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 
@@ -95,6 +95,11 @@ export const leadsCreate: ToolDefinition = {
       lead_status_id: asOptNumber(args["lead_status_id"]),
       lead_type_id: asOptNumber(args["lead_type_id"]),
       estimated_value: asOptNumber(args["estimated_value"]),
+    }).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 422 && err.message.includes("Lead followup is required")) {
+        throw new Error(`lead_status_id ${String(args["lead_status_id"])} is a follow-up status, so followup_at (ISO 8601 datetime) is required`)
+      }
+      throw err
     })
     return envelope(data, "Lead created", ["sendsquared_leads_get", "sendsquared_leads_list"])
   },

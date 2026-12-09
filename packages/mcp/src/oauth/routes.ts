@@ -21,7 +21,7 @@ const SENDSQUARED_API_URL = process.env["SENDSQUARED_API_URL"] ?? "https://api.s
   OAuth 2.1 + PKCE flow with security hardening:
 
     - redirect_uri allowlist: only the assistant platforms the connector is
-      listed on (Claude, ChatGPT), localhost, and any origin named in
+      listed on (Claude, ChatGPT, Cursor), localhost, and any origin named in
       OAUTH_EXTRA_REDIRECT_ORIGINS are permitted as redirect targets. Prevents
       code-theft via malicious clients.
     - CSRF on /authorize/submit: the consent page embeds a random token as a
@@ -41,6 +41,8 @@ const ALLOWED_REDIRECT_PATTERNS = [
   /^https:\/\/chatgpt\.com(\/|$)/,
   /^https:\/\/[a-z0-9-]+\.chatgpt\.com(\/|$)/,
   /^https:\/\/[a-z0-9-]+\.openai\.com(\/|$)/,
+  /^https:\/\/cursor\.com(\/|$)/,
+  /^https:\/\/[a-z0-9-]+\.cursor\.com(\/|$)/,
   /^http:\/\/localhost(:\d+)?(\/|$)/,
   /^http:\/\/127\.0\.0\.1(:\d+)?(\/|$)/,
 ]

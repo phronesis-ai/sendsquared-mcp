@@ -41,6 +41,24 @@ Point an MCP client at `https://mcp.sendsquared.com/mcp` with the header
 `Authorization: Bearer <your SendSquared API token>`. Tokens come from the
 SendSquared app, or from `sendsquared auth token` in the SendSquared CLI.
 
+## Claude Code skill for the CLI
+
+`.claude/skills/sendsquared-cli/` teaches Claude Code, Cursor and Codex how to drive the
+`sendsquared` CLI: a short behaviour guide, a digest of every command and its flags, and
+the multi-step recipes. Install the CLI first:
+
+```
+curl -fsSL https://cli.sendsquared.com/install.sh | bash
+sendsquared auth login
+```
+
+Then add the skill to a project's `.claude/settings.json`, or to `~/.claude/settings.json`
+for every project:
+
+```json
+{ "skills": ["github:phronesis-ai/sendsquared-mcp//sendsquared-cli"] }
+```
+
 ## Development
 
 ```

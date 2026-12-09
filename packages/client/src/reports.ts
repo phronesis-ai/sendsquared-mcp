@@ -96,6 +96,21 @@ export function companyIdFromToken(jwt: string): number | undefined {
   return Number.isInteger(id) && id > 0 ? id : undefined
 }
 
+/*
+  The four response-duration reports split results into "all day" and
+  "business hours" and the API requires the window. The web app always sends
+  08:00–18:00, so the same default applies when a caller leaves it out.
+*/
+export const RESPONSE_DURATION_REPORT_TYPES = ["sms_response_duration", "email_response_duration", "whatsapp_response_duration", "airbnb_response_duration"]
+export const DEFAULT_REPORT_FILTER_TIME = ["08:00", "18:00"]
+
+export function withReportDefaults(type: string, opts: ReportRunOptions): ReportRunOptions {
+  if (RESPONSE_DURATION_REPORT_TYPES.includes(type) && opts.filterTime === undefined) {
+    return { ...opts, filterTime: DEFAULT_REPORT_FILTER_TIME }
+  }
+  return opts
+}
+
 export function reportRunBody(opts: ReportRunOptions): Record<string, unknown> {
   const body: Record<string, unknown> = { timezone: opts.timezone ?? defaultTimezone() }
   if (opts.companyId !== undefined) {
