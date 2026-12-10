@@ -1,6 +1,22 @@
 export { request, createClient, ApiError } from "./request.js"
-export { FilterColumnType, RESERVATION_FILTER_COLUMNS, validateFilterValues, isFilterDate, isFilterNumber } from "./filters.js"
+export {
+  FilterColumnType,
+  RESERVATION_FILTER_COLUMNS,
+  validateFilterValues,
+  normalizeFilterValues,
+  normalizeFilterOperators,
+  FILTER_OPERATORS,
+  assertKnownFilterAttributes,
+  unknownFilterAttributeMessage,
+  isFilterDate,
+  isFilterNumber,
+} from "./filters.js"
 export { getUnit, unitNotFoundMessage } from "./units.js"
+export { getWorkflow, workflowNotFoundMessage } from "./workflows.js"
+export { SMS_SEND_PATH, SMS_INBOX_PATH, SMS_FIND_PATH, resolveSmsFromNumber, smsSendBody, smsListRequest } from "./sms.js"
+export type { PhoneNumber, SmsSendBody, SmsListRequest } from "./sms.js"
+export { EMAIL_SUBJECT_MAX_LENGTH, assertEmailTemplateSubject } from "./emailSubject.js"
+export { TASK_FILTER_ATTRIBUTES, normalizeTaskFilters } from "./tasks.js"
 export type { Client, ClientContext, PageResult, QueryParams, QueryValue } from "./request.js"
 export { loginPassword, loginOtp, startMfa, refreshAuthToken, LoginError, SessionExpiredError } from "./auth.js"
 export type { LoginResult, LoginSession, MfaChallenge, MfaOption, MfaChoice } from "./auth.js"
@@ -12,6 +28,7 @@ export {
   appendWorkflowAction,
   removeWorkflowAction,
   findWorkflowFromAddressId,
+  CONDITION_OPERATORS,
   emailTemplatePageQuery,
   nextAfterId,
   WorkflowActionType,

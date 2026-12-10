@@ -1,4 +1,4 @@
-import { ApiError } from "@sendsquared/client"
+import { ApiError, getWorkflow } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber } from "./shared.js"
 import {
   stepsToNestedTree,
@@ -72,7 +72,7 @@ export const workflowsGet: ToolDefinition = {
   },
   handler: async (args) => {
     const id = asString(args["id"], "id")
-    const data = await apiForRequest().get(`/workflows/${encodeURIComponent(id)}`)
+    const data = await getWorkflow(apiForRequest(), id)
     return envelope(data, `Workflow ${id}`, [
       "sendsquared_workflows_update",
       "sendsquared_workflows_add_step",
@@ -190,7 +190,7 @@ export const workflowsUpdate: ToolDefinition = {
       tree and — critically for time-based triggers — sync_interval, which the
       validator then rejects. This mirrors how the web app saves automations.
     */
-    const current = (await client.get(`/workflows/${encodeURIComponent(id)}`)) as Record<string, unknown>
+    const current = await getWorkflow(client, id)
     const body = editableCopy(current)
 
     const name = asOptString(args["name"])
@@ -273,7 +273,7 @@ export const workflowsAddStep: ToolDefinition = {
       : undefined
 
     const client = apiForRequest()
-    const current = (await client.get(`/workflows/${encodeURIComponent(workflowId)}`)) as Record<string, unknown>
+    const current = await getWorkflow(client, workflowId)
     const currentRoot = current["action"] as WorkflowActionNode | null | undefined
     const step = buildWorkflowActionNode(
       normalized,
@@ -323,7 +323,7 @@ export const workflowsRemoveStep: ToolDefinition = {
     const workflowId = asString(args["workflowId"], "workflowId")
     const actionId = asString(args["actionId"], "actionId")
     const client = apiForRequest()
-    const current = (await client.get(`/workflows/${encodeURIComponent(workflowId)}`)) as Record<string, unknown>
+    const current = await getWorkflow(client, workflowId)
     const root = current["action"] as WorkflowActionNode | null | undefined
     if (!root) throw new Error(`Workflow ${workflowId} has no steps`)
     const body = editableCopy(current)
@@ -348,7 +348,7 @@ export const workflowsDuplicate: ToolDefinition = {
     const client = apiForRequest()
     let name = asOptString(args["name"])
     if (name === undefined) {
-      const current = (await client.get(`/workflows/${encodeURIComponent(id)}`)) as Record<string, unknown>
+      const current = await getWorkflow(client, id)
       name = `Copy of ${String(current["name"] ?? id)}`
     }
     const data = await client.post(`/workflows/${encodeURIComponent(id)}/duplicate`, { name })

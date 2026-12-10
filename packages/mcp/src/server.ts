@@ -65,7 +65,7 @@ const ALL_TOOLS: ToolDefinition[] = [
 const TOOL_BY_NAME = new Map(ALL_TOOLS.map((t) => [t.name, t]))
 
 export const SERVER_NAME = "sendsquared"
-export const SERVER_VERSION = "0.2.30"
+export const SERVER_VERSION = "0.2.31"
 export const SERVER_CAPABILITIES = { tools: {}, resources: {}, prompts: {} }
 
 export function callerTag(): string {

@@ -1,3 +1,4 @@
+import { TASK_FILTER_ATTRIBUTES, normalizeTaskFilters } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, normalizeSort } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 
@@ -13,7 +14,9 @@ export const tasksList: ToolDefinition = {
       filter: {
         type: "array",
         items: { type: "string" },
-        description: "Colon-delimited filter strings: 'field:operator:value'. E.g. ['contact_id:eq:42', 'priority:eq:1']. Operators: eq, ne, gt, gte, lt, lte, like, in, null, notNull.",
+        description:
+          "Colon-delimited filter strings: 'field:operator:value'. E.g. ['contact_id:eq:42', 'priority:eq:1']. Operators: eq, ne, gt, gte, lt, lte, like, in, null, notNull. " +
+          `Filterable fields: ${TASK_FILTER_ATTRIBUTES.join(", ")}. There is no completed flag: open tasks are 'completed_at:null', done tasks 'completed_at:notNull'.`,
       },
       sort: {
         type: "array",
@@ -26,7 +29,7 @@ export const tasksList: ToolDefinition = {
     const limit = asOptNumber(args["limit"]) ?? 25
     const after_id = asOptNumber(args["after_id"]) ?? 0
     const user_id = asOptNumber(args["user_id"])
-    const filter = Array.isArray(args["filter"]) ? (args["filter"] as string[]) : undefined
+    const filter = Array.isArray(args["filter"]) ? normalizeTaskFilters(args["filter"] as string[]) : undefined
     const sort = normalizeSort(Array.isArray(args["sort"]) ? (args["sort"] as string[]) : undefined)
     const query: Record<string, unknown> = { limit, after_id }
     if (user_id !== undefined) query["user_id"] = user_id

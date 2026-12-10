@@ -1,6 +1,6 @@
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, normalizeSort } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
-import { RESERVATION_FILTER_COLUMNS, validateFilterValues, type QueryParams } from "@sendsquared/client"
+import { RESERVATION_FILTER_COLUMNS, normalizeFilterValues, assertKnownFilterAttributes, type QueryParams } from "@sendsquared/client"
 
 /*
   Reservation tools mirror /v1/reservations on the SendSquared API. Pagination
@@ -15,8 +15,9 @@ export const reservationsList: ToolDefinition = {
   description:
     "List SendSquared reservations with cursor-based pagination, flexible field filters, sort, and tag filtering. " +
     "Filters use COLON-DELIMITED syntax: 'field:operator:value'. " +
-    "Operators: eq, ne, gt, gte, lt, lte, like, ilike, in (comma-separated), null, notNull, search. " +
-    "Common fields: contact_id, status, arrival_date, departure_date, source, reservation_type, unit_type, total_revenue, nights. " +
+    "Operators: eq, ne, gt, gte, lt, lte, like, ilike, in (comma-separated), nin, null, notNull, search; there is no notlike, exclude with ne or nin. " +
+    "Common fields: contact_id, status, arrival_date, departure_date, contract_date, source, reservation_type, unit_type, total_revenue, nights, " +
+    "reservation_number, confirmation_code, pms_id (there is no confirmation_id). Date values are YYYY-MM-DD or an ISO 8601 timestamp. " +
     "Multiple filters are ANDed together. Example: filter=['arrival_date:gte:2024-01-01', 'arrival_date:lte:2024-12-31', 'status:eq:confirmed']. " +
     "Sort: ['arrival_date desc'] or ['-arrival_date']. " +
     "Pagination is via after_id (the id of the last reservation from the previous page) — pass 0 or omit for the first page.",
@@ -48,8 +49,9 @@ export const reservationsList: ToolDefinition = {
   handler: async (args) => {
     const limit = asOptNumber(args["limit"]) ?? 100
     const after_id = asOptNumber(args["after_id"]) ?? 0
-    const filter = Array.isArray(args["filter"]) ? (args["filter"] as string[]) : undefined
-    if (filter !== undefined) validateFilterValues(filter, RESERVATION_FILTER_COLUMNS)
+    const rawFilter = Array.isArray(args["filter"]) ? (args["filter"] as string[]) : undefined
+    const filter = rawFilter === undefined ? undefined : normalizeFilterValues(rawFilter, RESERVATION_FILTER_COLUMNS)
+    if (filter !== undefined) assertKnownFilterAttributes(filter, RESERVATION_FILTER_COLUMNS)
     const sort = normalizeSort(Array.isArray(args["sort"]) ? (args["sort"] as string[]) : undefined)
     if (sort !== undefined && sort.length > 0 && after_id > 0) {
       throw new Error("sort cannot be combined with after_id paging: the API answers 422. Page in id order without sort, or sort a single page without after_id.")
