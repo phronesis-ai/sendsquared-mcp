@@ -2,8 +2,63 @@ export interface ConditionDef {
   type: string
   field: string
   op: string
-  value: string
+  value?: string | number | boolean | null
   valueType?: string
+}
+
+export const CONDITION_OPERATORS = [
+  "equal",
+  "notEqual",
+  "in",
+  "notIn",
+  "greater",
+  "greaterOrEqual",
+  "less",
+  "lessOrEqual",
+  "like",
+  "notLike",
+  "isNull",
+  "isNotNull",
+]
+
+const CONDITION_OPERATOR_ALIASES: Record<string, string> = {
+  eq: "equal",
+  ne: "notEqual",
+  neq: "notEqual",
+  nin: "notIn",
+  gt: "greater",
+  gte: "greaterOrEqual",
+  lt: "less",
+  lte: "lessOrEqual",
+  nlike: "notLike",
+  null: "isNull",
+  notnull: "isNotNull",
+}
+
+const VALUELESS_CONDITION_OPERATORS = new Set(["isNull", "isNotNull"])
+
+function conditionOperator(op: string): string {
+  const key = op.trim().toLowerCase().replace(/[_\s-]/g, "")
+  const match = CONDITION_OPERATORS.find((known) => known.toLowerCase() === key) ?? CONDITION_OPERATOR_ALIASES[key]
+  if (match === undefined) {
+    throw new Error(`condition operator "${op}" is not one of ${CONDITION_OPERATORS.join(", ")}`)
+  }
+  return match
+}
+
+/*
+  The API types value as a string and rejects null, even for isNull and
+  isNotNull, which carry no value. Those get an empty string with the null
+  value type; every other operator must bring a value.
+*/
+function conditionValue(cond: ConditionDef, operator: string): { value: string; valueType: string } {
+  if (VALUELESS_CONDITION_OPERATORS.has(operator)) {
+    return { value: "", valueType: "null" }
+  }
+  if (cond.value === undefined || cond.value === null) {
+    throw new Error(`condition on ${cond.field} (${operator}) needs a value; only isNull and isNotNull go without one`)
+  }
+  return { value: String(cond.value), valueType: cond.valueType ?? "string" }
 }
 
 export interface ConditionBlockDef {
@@ -33,13 +88,15 @@ export function parseConditions(blocks: ConditionBlockDef[]): ConditionInput[] {
   const out: ConditionInput[] = []
   for (const block of blocks) {
     for (const cond of block.conditions) {
+      const operator = conditionOperator(cond.op)
+      const { value, valueType } = conditionValue(cond, operator)
       out.push({
         condition_block: block.block,
         condition_type: cond.type,
         operand: cond.field,
-        operator: cond.op,
-        value: cond.value,
-        value_type: cond.valueType ?? "string",
+        operator,
+        value,
+        value_type: valueType,
         logic_type: block.logic ?? "and",
       })
     }

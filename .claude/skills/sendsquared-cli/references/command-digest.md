@@ -1,8 +1,8 @@
 # sendsquared command digest
 
-Generated from `sendsquared commands` and each command's `--help` for CLI 0.1.44. Every flag is shown in brackets; `<name>` means a value is expected. Run `sendsquared <group> <command> --help` for flag descriptions and defaults. Regenerate with `node .claude/skills/sendsquared-cli/scripts/build-command-digest.mjs`.
+Generated from `sendsquared commands` and each command's `--help` for CLI 0.1.45. Every flag is shown in brackets; `<name>` means a value is expected. Run `sendsquared <group> <command> --help` for flag descriptions and defaults. Regenerate with `node .claude/skills/sendsquared-cli/scripts/build-command-digest.mjs`.
 
-334 commands in 46 groups: auth, contacts, agents, campaigns, leads, tags, brands, lead-types, lead-sources, lead-source-details, lead-status, lead-categories, task-types, lost-reasons, lost-reason-details, connector-maps, custom-fields, calls, groups, workflows, email-templates, sms-templates, postcard-templates, folders, sms, reports, webhooks, surveys, guidebooks, reservations, imports, knowledge, ai, tasks, events, units, scoring-templates, scoring-criteria, conversation-scores, kpi-goals, kpi, organizations, upgrade, commands, version, doctor.
+335 commands in 46 groups: auth, contacts, agents, campaigns, leads, tags, brands, lead-types, lead-sources, lead-source-details, lead-status, lead-categories, task-types, lost-reasons, lost-reason-details, connector-maps, custom-fields, calls, groups, workflows, email-templates, sms-templates, postcard-templates, folders, sms, reports, webhooks, surveys, guidebooks, reservations, imports, knowledge, ai, tasks, events, units, scoring-templates, scoring-criteria, conversation-scores, kpi-goals, kpi, organizations, upgrade, commands, version, doctor.
 
 ## auth
 
@@ -256,7 +256,7 @@ Generated from `sendsquared commands` and each command's `--help` for CLI 0.1.44
 ## calls
 
 - `sendsquared calls list [--limit <n>] [--after-id <id>] [--since <date>] [--until <date>] [--queue <id>] [--contact-name <name>]`
-  List phone calls (newest first). Paginate with --after-id from the previous page's last id.
+  List phone calls (oldest first by id; narrow with --since/--until). Paginate with --after-id from the previous page's last id.
 - `sendsquared calls get <id>`
   Get a phone call by ID, including recordings and voicemail
 - `sendsquared calls download-recordings [--since <date>] [--until <date>] [--output <dir>] [--page-size <n>] [--max <n>]`
@@ -368,6 +368,8 @@ Generated from `sendsquared commands` and each command's `--help` for CLI 0.1.44
   Get a postcard template by ID
 - `sendsquared postcard-templates create [--name <name>] [--front <path>] [--back <path>] [--size <size>] [--class <class>] [--qr-front <position>] [--qr-back <position>] [--folder <id>]`
   Create a postcard template from front and back JPEG artwork (300 dpi with bleed: 6x4 1875x1275, 9x6 2775x1875, 11x6 3375x1875). Keep the right 40% of the back and its top-left corner clear for the address and postage.
+- `sendsquared postcard-templates update <id> [--name <name>] [--front <path>] [--back <path>] [--class <class>] [--qr-front <position>] [--qr-back <position>]`
+  Replace a postcard template's artwork or settings in place (same id, so workflows and campaigns keep pointing at it)
 - `sendsquared postcard-templates set-folder <folderId> <templateId...>`
   Move one or more postcard templates into a folder
 
@@ -385,9 +387,9 @@ Generated from `sendsquared commands` and each command's `--help` for CLI 0.1.44
 ## sms
 
 - `sendsquared sms send [--to <contactId>] [--message <text>] [--from <phoneId>]`
-  Send an SMS message
-- `sendsquared sms list [--contact <id>]`
-  List SMS messages
+  Send an SMS message from one of the company's texting numbers (default: the primary number when it can text, else the only texting number)
+- `sendsquared sms list [--contact <id>] [--limit <n>]`
+  List SMS messages: the inbox view (latest message per contact), or one contact's full thread with --contact
 
 ## reports
 

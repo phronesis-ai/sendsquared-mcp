@@ -1,3 +1,4 @@
+import { assertEmailTemplateSubject } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, asNumber } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 import { emailTemplatePageQuery, nextAfterId } from "./transforms.js"
@@ -198,6 +199,7 @@ export const emailTemplatesCreate: ToolDefinition = {
     const subject = asString(args["subject"], "subject")
     const preview = asOptString(args["preview"]) ?? ""
     const html = asString(args["html"], "html")
+    assertEmailTemplateSubject(subject, preview)
 
     const data = await createStripoTemplate(name, subject, preview, html)
     return envelope(data, `Email template created: ${name} (id: ${data.id})`, [
@@ -271,6 +273,7 @@ export const emailTemplatesUpdate: ToolDefinition = {
     const preview = asOptString(args["preview"]) ?? ((current["preview"] as string) ?? "")
     const html = asOptString(args["html"])
     const templateType = (current["template_type"] as string) ?? "stripo"
+    assertEmailTemplateSubject(subject, preview)
 
     const payload: Record<string, unknown> = {
       template_type: templateType,

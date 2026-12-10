@@ -1,5 +1,19 @@
+import { ApiError, ValidDomainType, type ValidDomain } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber, asNumber } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
+
+/*
+  Without fromAddressId the API sends from the signed-in user's own email and
+  answers 412 when that domain is not validated for the company. The retry
+  advice names the verified senders so the caller can pick one.
+*/
+async function senderRequiredMessage(api: ReturnType<typeof apiForRequest>, detail: string): Promise<string> {
+  const domains = (await api.get<ValidDomain[] | undefined>(`/company/valid-domains/${ValidDomainType.Email}`).catch(() => undefined)) ?? []
+  const verified = domains.filter((d) => d.type === ValidDomainType.Email && d.verified !== null)
+  const choices = verified.map((d) => `${d.id} (${d.value}${d.primary ? ", primary" : ""})`).join(", ")
+  const hint = choices === "" ? "this company has no verified from address yet" : `pass fromAddressId with one of this company's verified senders: ${choices}`
+  return `${detail}. The API sends from your own user email unless fromAddressId is given; ${hint}.`
+}
 
 export const contactsList: ToolDefinition = {
   name: "sendsquared_contacts_list",
@@ -475,7 +489,7 @@ export const contactsSendEmail: ToolDefinition = {
           "Merge tokens in this field are NOT resolved — only templates are merged, so write literal copy here.",
       },
       template_id: { type: "number", description: "Saved email template to render and send instead of raw message html" },
-      fromAddressId: { type: "number", description: "Verified from-address id. Defaults to the sending user's own email if omitted." },
+      fromAddressId: { type: "number", description: "Verified from-address id (one of the company's valid email domains). Defaults to the sending user's own email, which the API accepts only when that domain is validated for the company." },
       reservation_id: { type: "number", description: "Reservation context for {{reservation.*}} tokens when using template_id" },
       lead_id: { type: "number", description: "Lead context for {{lead.*}} tokens when using template_id" },
       use_last_reservation: { type: "boolean", description: "Resolve reservation tokens from the contact's latest reservation" },
@@ -537,7 +551,12 @@ export const contactsSendEmail: ToolDefinition = {
     if (bccRaw) body["bccRaw"] = bccRaw
     if (sendTime) body["sendTime"] = sendTime
 
-    const data = await api.post(`/contacts/${encodeURIComponent(contactId)}/messages/email`, body)
+    const data = await api.post(`/contacts/${encodeURIComponent(contactId)}/messages/email`, body).catch(async (err: unknown) => {
+      if (err instanceof ApiError && err.status === 412 && err.message.includes("validated domain")) {
+        throw new Error(await senderRequiredMessage(api, err.message))
+      }
+      throw err
+    })
     return envelope(
       data,
       sendTime

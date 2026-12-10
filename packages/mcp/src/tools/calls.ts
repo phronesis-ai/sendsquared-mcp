@@ -1,3 +1,4 @@
+import { normalizeFilterOperators } from "@sendsquared/client"
 import { apiForRequest, envelope, asString, asOptString, asOptNumber } from "./shared.js"
 import type { ToolDefinition } from "./types.js"
 
@@ -14,7 +15,8 @@ export const callsList: ToolDefinition = {
   description:
     "List phone calls (newest first), with embedded recordings and voicemail info. " +
     "Filter by `since`/`until` (created_at, ISO date YYYY-MM-DD) or arbitrary filter strings. " +
-    "Paginates cursor-style: pass `after_id=0` for page 1, then `after_id` = last id from the previous page.",
+    "Paginates cursor-style: pass `after_id=0` for page 1, then `after_id` = last id from the previous page. " +
+    "Pages come oldest-first in id order (the API refuses a sort together with after_id), so narrow a recent window with since/until.",
   inputSchema: {
     type: "object",
     properties: {
@@ -47,9 +49,9 @@ export const callsList: ToolDefinition = {
     const query: Record<string, string | number | string[] | undefined> = {
       limit,
       after_id: afterId,
-      sort: "id:desc",
     }
-    if (filters.length > 0) query["filter[]"] = filters as unknown as string[]
+    if (afterId === 0) query["sort"] = "id:asc"
+    if (filters.length > 0) query["filter[]"] = normalizeFilterOperators(filters) as unknown as string[]
     if (queue) query["queue"] = queue
     if (contactName) query["contact_name"] = contactName
 

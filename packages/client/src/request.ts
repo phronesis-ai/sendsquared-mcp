@@ -77,6 +77,24 @@ function parseJson(body: string): Record<string, unknown> | undefined {
   return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : undefined
 }
 
+/*
+  A failed merge answers status (the template engine's error) and
+  friendly_error, which is the raw line of template HTML the engine stopped on,
+  not a message. Both are shown when present so the caller sees the error and
+  where it sits.
+*/
+function mergeFailureDetail(parsed: Record<string, unknown>): string {
+  const status = typeof parsed["status"] === "string" ? parsed["status"].trim() : ""
+  const line = typeof parsed["friendly_error"] === "string" ? stripTags(parsed["friendly_error"]).slice(0, 200) : ""
+  if (status !== "" && line !== "" && status !== line) {
+    return `${status} (template line: ${line})`
+  }
+  if (status !== "") {
+    return status
+  }
+  return line === "" ? "the template engine reported an error without detail" : line
+}
+
 function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim()
 }
@@ -87,8 +105,8 @@ function apiErrorMessage(status: number, body: string, query?: QueryParams): str
     return `API error 403: your SendSquared user is missing the "${permission[1]}" permission. Ask a company admin to grant it, then retry.`
   }
   const parsed = status === 422 ? parseJson(body) : undefined
-  if (parsed !== undefined && parsed["is_valid"] === false && typeof parsed["friendly_error"] === "string") {
-    return `API error 422: the template cannot be merged: ${stripTags(parsed["friendly_error"]).slice(0, 300)}`
+  if (parsed !== undefined && parsed["is_valid"] === false) {
+    return `API error 422: the template cannot be merged: ${mergeFailureDetail(parsed)}`
   }
   const base = `API error ${status}: ${body.length > 200 ? body.slice(0, 200) : body}`
   if (status === 500 && hasFilters(query)) {
